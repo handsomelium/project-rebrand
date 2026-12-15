@@ -1,0 +1,79 @@
+﻿Java/Maven 开源项目一键改名工具 —— 使用说明
+================================================
+
+【文件清单】
+  项目改名工具.exe   单文件图形化工具（内嵌脚本，可单独放进任何项目根目录双击使用）
+  一键项目改名.bat   双击打开图形界面（调用同目录 project-rebrand.ps1）
+  project-rebrand.ps1  全部功能源码（PowerShell），可随时修改
+  Launcher.cs        exe 的启动器源码（C#）
+  build-exe.bat      修改 ps1/Launcher.cs 后，双击重新生成 项目改名工具.exe
+  使用说明.txt       本文件
+
+【最快上手】
+  1. 把 项目改名工具.exe（或 bat+ps1 两个文件）放到项目根目录（与根 pom.xml 同级）。
+  2. 关闭正在占用该项目的 IDE / 终端 / 资源管理器窗口。
+  3. 双击 exe（或 bat）。工具会自动识别：包名(groupId)、作者(@author 众数)、项目标识(根目录名)。
+     类名前缀：仅当所有启动类(*Application.java)前缀一致、或某前缀占 2/3 以上时才自动填写；
+     多个模块前缀各不相同时留空并在日志提示，需要时手动填写。
+  4. 填写新值。留空新值 = 不改该项（旧值留着没关系）。
+  5. 先点[扫描预览]：只统计不修改，确认规则与文件清单无误。
+  6. 点[开始修改]，确认后执行。默认先在项目旁边生成 zip 备份。
+  7. 若填了新根目录名：关闭窗口后自动完成根目录改名（弹窗提示结果）。
+
+【能改什么】
+  包名        com.ruoyi -> com.liu：代码 package/import、pom groupId、yml/xml 配置、
+              以及 src/main/java/com/ruoyi 物理目录整体移动（含 com/ruoyi、com\ruoyi 写法）。
+  类名前缀    RuoYi -> Liu：类名、文件名同步改（RuoYiApplication.java -> LiuApplication.java）。
+  项目标识    ruoyi -> ruoyi-plus：artifactId、模块目录名、配置、banner、前端 .env 等文本；
+              自动派生大写 RUOYI->RUOYI_PLUS 与首字母大写 Ruoyi->RuoyiPlus 规则。
+  作者        @author zhangsan -> lisi（含 javadoc 注释）。
+  公司/品牌   若依 -> 流科技 等任意文本。
+  自定义替换  每行一条 旧内容=新内容，可补充任意痕迹（如多个作者：ruoyi=lisi）。
+  根目录名    ruoyi -> ruoyi-plus（最后一步，自动重试 3 次）。
+  可选清理    删除 .git（脱离原仓库历史）、删除 .github（原 CI/模板）。
+
+【命令行用法（可选）】
+  powershell -NoProfile -ExecutionPolicy Bypass -File project-rebrand.ps1 -Cli `
+    -OldPackage com.ruoyi -NewPackage com.liu `
+    -OldClassPrefix RuoYi -NewClassPrefix Liu `
+    -OldKeyword ruoyi -NewKeyword ruoyi-plus `
+    -OldAuthor zhangsan -NewAuthor lisi `
+    -OldCompany 若依 -NewCompany 流科技 `
+    -NewRootName ruoyi-plus -RemoveGit -RemoveGithub
+  加 -WhatIf 只预览；加 -NoBackup 不备份；加 -NoRenameFiles 不改文件/目录名。
+  exe 也支持同样参数（会另开一个控制台窗口显示输出）。
+
+【安全性设计】
+  - 修改前默认 zip 备份到项目旁边（排除 .git/target/node_modules/.rebrand_tmp 等），失败自动回退文件夹备份。
+  - 二进制文件（jar/class/图片/字体/压缩包等）与 .git/target/node_modules/.idea 等目录一律跳过。
+  - 文本按原编码写回（UTF-8/UTF-8 BOM/UTF-16/GBK 自动识别），不会弄乱中文。
+  - 替换区分大小写、最长优先、单遍完成，不会二次替换（ruoyi->ruoyi-plus 不会变成 ruoyi-plus-plus）。
+  - 工具自身（exe/bat/ps1/使用说明）不会被扫描和改名。
+  - exe 无需管理员权限，普通双击即可。每次启动在 %TEMP% 下创建本次专用的一次性
+    工作目录（rebrand_<时间>_<进程号>），释放内嵌脚本并从临时副本启动，
+    因此根目录改名时 exe 自身不占用项目目录，也不受上次运行残留文件的影响。
+  - 若 %TEMP% 不可写（例如受限账户 / 低完整性进程），自动回退到 %LOCALAPPDATA%\RebrandTool
+    或项目内 .rebrand_tmp：备份暂存、临时脚本副本、日志都在本次工作目录里；
+    robocopy 会排除 .rebrand_tmp，备份不会把自己复制进去；最终 zip 仍生成在项目旁边。
+    修改完成后 .rebrand_tmp 仅保留日志和临时副本，确认结果无误后可手动删除。
+  - 根目录改名助手 rebrand_finish.bat 写在项目外：%TEMP%，不可写时写项目上级目录；
+    执行后自动删除。exe 只使用本次刚生成（10 分钟内）的助手文件。
+
+【注意事项】
+  1. 新标识包含旧标识时（ruoyi -> ruoyi-plus）不要重复运行，否则会叠加成 ruoyi-plus-plus。
+  2. 关键字替换是纯文本子串替换：siemens 里的 iems 也会被改。选关键字时留意误伤，
+     预览清单里核对后再执行。
+  3. 多个不同作者：自动识别只填众数作者，其余用自定义替换补充（每行 旧=新）。
+  4. 改完请重新用 IDE 打开项目、重新导入 Maven，并执行 mvn clean compile 验证。
+  5. 数据库脚本/定时任务 invokeTarget 中的类路径会随包名一起替换，导入数据库前请再核对。
+  6. LICENSE 文件不会自动替换：商用前请自行确认原开源协议义务并更换署名/协议。
+  7. 根目录改名失败多见于 IDE/资源管理器占用，关闭后工具会自动重试；仍失败可手动改名。
+  8. exe 启动失败会弹窗显示原因，并在项目目录写 rebrand_error.log、本次工作目录写
+     launcher.log 供排查；旧版曾复用固定临时目录导致需管理员才能打开，现已修复。
+  9. 若备份阶段报“robocopy 备份失败，退出码 16”：旧版在 %TEMP% 不可写时仍把备份暂存
+     写到 %TEMP% 导致 Access denied。请使用 2026-12-15 09:50 之后的新版 exe/ps1：
+     它会自动选择可写工作目录，并把 robocopy 的详细错误写进日志。
+
+【修改源码后重新生成 exe】
+  双击 build-exe.bat（使用 Windows 自带 .NET Framework 的 csc.exe，无需安装任何环境）。
+  生成新的 项目改名工具.exe 后复制到目标项目即可。bat+ps1 方式无需编译，改完直接用。
